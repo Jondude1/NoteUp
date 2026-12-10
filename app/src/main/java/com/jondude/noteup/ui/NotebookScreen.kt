@@ -615,7 +615,6 @@ fun NotebookScreen(nbId: String, startPage: Int, onBack: () -> Unit, onOpenRecor
                     onChange = { st -> ed.update { p -> p.copy(stickies = p.stickies.map { if (it.id == st.id) st else it }) } },
                     onDelete = { id -> ed.update { p -> p.copy(stickies = p.stickies.filterNot { it.id == id }) } },
                 )
-            }
                 hint?.let {
                     Box(Modifier.align(Alignment.TopCenter).padding(top = 12.dp).background(Ink.Black).padding(horizontal = 16.dp, vertical = 8.dp)) {
                         T(it, color = Ink.White, sans = true, bold = true, size = 15.sp)

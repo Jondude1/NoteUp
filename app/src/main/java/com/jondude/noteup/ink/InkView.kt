@@ -690,7 +690,7 @@ class InkView(context: Context) : View(context) {
         if (e.actionMasked == MotionEvent.ACTION_SCROLL) {
             val v = e.getAxisValue(MotionEvent.AXIS_VSCROLL)
             val h = e.getAxisValue(MotionEvent.AXIS_HSCROLL)
-            if (e.isCtrlPressed) {
+            if ((e.metaState and android.view.KeyEvent.META_CTRL_ON) != 0) {
                 zoomAround(scale * if (v > 0) 1.15f else 1f / 1.15f, e.x, e.y)
             } else if (isZoomed()) {
                 offY += v * 60f * density
