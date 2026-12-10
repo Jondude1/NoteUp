@@ -11,7 +11,7 @@ object Tour {
         Step(1, "Record a meeting", "Tap Record on a notebook page (or the Recordings tab). NoteUp listens, shows live words, and keeps the audio file. When you stop, it waits a few seconds for your last words, tidies the transcript and writes the meeting notes by itself.", "Notebook → Meeting, or Recordings tab"),
         Step(2, "Choose a note style", "Meeting notes can be written as general notes, stand-up, 1:1, support call, customer call, interview, lecture or brainstorm. Each ends with a list of action items that become tasks. You can rewrite any recording in a different style.", "Settings → note style chips; any recording → rewrite"),
         Step(3, "Sub-pages", "Nest pages inside pages. Open the page list to indent, outdent, move up or down, or add a sub-page under the current one.", "Notebook → Pages (outline)"),
-        Step(4, "Sticky notes", "Add sticky notes in six styles (five colours plus a plain text box) for temporary info. Drag them anywhere, they follow zoom and pan, and they stay on the page until you delete them.", "Notebook toolbar → sticky"),
+        Step(4, "Sticky notes", "Add sticky notes in six styles (five colours plus a plain text box) for temporary info. Drag them anywhere, they follow zoom and pan, and they stay on the page until you delete them.", "Notebook → ⋯ → Sticky note"),
         Step(5, "Meeting tab on the page", "After a recording, the meeting notes attach to the page you had open. A tab along the bottom shows the notes, the transcript and the recording file.", "Bottom of the notebook page"),
         Step(6, "Mark a moment ★", "While recording, tap ★ to flag an important moment. The AI is told about your marks, so what was said around them gets pulled into the notes.", "Notebook toolbar ★ during a recording"),
         Step(7, "Today's page", "One tap opens (or creates) a page for today, ready for daily notes.", "Home → Today"),
@@ -23,6 +23,10 @@ object Tour {
         Step(13, "Updates", "NoteUp checks for new versions itself. When one is ready, tap the banner to install.", "Banner at the top of Home; Settings → Updates"),
         Step(15, "Flashcards and quizzes", "Make flashcards or a multiple-choice quiz from everything in a notebook, at easy, medium or hard. Study mode brings missed ones back until you get them, then shows what to review.", "Studio → Make → Study and visuals"),
         Step(15, "Mind map and data table", "Turn a notebook into a mind map or a data table. Put either on real pages as ink boxes and lines, and copy or share tables as CSV.", "Studio → Make → Mind map / Data table"),
+        Step(16, "Write with your hand on the page", "Rest your palm on the screen while you write. Only the S Pen writes, and touches from your hand are ignored. Press harder for a thicker line, and hover the pen to see where it will land.", "Any notebook page"),
+        Step(17, "S Pen button", "Hold the button on the side of the S Pen and write over ink to erase it. You can switch the button to select ink instead. Tap Pen again to pick thickness, shade and pressure.", "Settings → Writing; notebook → Pen ▾"),
+        Step(18, "Finger shortcuts", "Tap with two fingers to undo and with three to redo. Pinch to zoom, drag with one finger when zoomed in, and swipe to turn the page.", "Any notebook page"),
+        Step(19, "Move ink", "Circle ink with Lasso, then drag it with the pen to move it. Undo puts it back.", "Notebook → Lasso"),
         Step(14, "This walkthrough", "Open it any time from the Tour button. It's optional, and it gains a step whenever a new feature is added.", "Home → Tour"),
     )
 

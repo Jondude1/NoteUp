@@ -74,7 +74,8 @@ object AutoMinutes {
             val end = minOf(segs.size, start + 60)
             val numbered = (start until end).joinToString("\n") { "$it: ${segs[it].text}" }
             try {
-                val reply = AiClient.ask(Twists.SYSTEM, Twists.cleanTranscript(numbered, context), null, 6000)
+                // a simple correction job: the small model, and only changed lines come back, keeps it cheap
+                val reply = AiClient.ask(Twists.SYSTEM, Twists.cleanTranscript(numbered, context), null, 4000, light = true)
                 val json = Twists.jsonObject(reply)
                 if (json != null) {
                     Store.json.parseToJsonElement(json).jsonObject["lines"]?.jsonArray?.forEach { el ->
@@ -118,7 +119,18 @@ object AutoMinutes {
         cleanTranscript(recId, notes)
         rec = Store.recording(recId) ?: return
         working[recId] = "Writing the meeting notes…"
-        val transcript = rec.segments.joinToString("\n") { "[${fmtTime(it.startMs)}] ${it.text}" }
+        // one time stamp per minute instead of per sentence: same meaning, fewer tokens
+        val transcript = buildString {
+            var stamp = Long.MIN_VALUE
+            for (seg in rec.segments) {
+                if (stamp == Long.MIN_VALUE || seg.startMs - stamp >= 60_000L) {
+                    if (isNotEmpty()) append('\n')
+                    append('[').append(fmtTime(seg.startMs)).append("] ")
+                    stamp = seg.startMs
+                } else append(' ')
+                append(seg.text)
+            }
+        }
         val out = try {
             AiClient.ask(Twists.SYSTEM, Twists.minutes(transcript, notes, style, com.jondude.noteup.ai.Marks.context(rec.marks, rec.segments.map { it.startMs to it.text })), null, 1800)
         } catch (e: Exception) {
