@@ -691,7 +691,18 @@ private fun SettingsTab() {
 
             SectionLabel("Writing")
             Toggle("Pen only", Settings.stylusOnly, { v -> s { Settings.stylusOnly = v } },
-                note = "Palm rejection: fingers swipe pages and tap, only the S Pen writes. Hold the pen button to erase.")
+                note = "Only the S Pen writes, so your hand can rest on the page. Fingers turn pages, pinch to zoom, " +
+                    "two-finger tap to undo, three-finger tap to redo.")
+            Toggle("Pressure", Settings.pressure, { v -> s { Settings.pressure = v } },
+                note = "Lines get thicker the harder you press the S Pen")
+            Toggle("Fast ink", Settings.predictInk, { v -> s { Settings.predictInk = v } },
+                note = "Draws a tiny guess ahead of the pen tip so ink keeps up with quick writing")
+            T("S Pen button", size = 17.sp, modifier = Modifier.padding(top = 10.dp))
+            T("Hold the button on the side of the S Pen while writing to…", size = 13.sp, color = Ink.Gray)
+            Row(Modifier.padding(top = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                InkButton("Erase", small = true, on = Settings.penButton == "erase") { s { Settings.penButton = "erase" } }
+                InkButton("Select", small = true, on = Settings.penButton == "select") { s { Settings.penButton = "select" } }
+            }
             Toggle("E-ink refresh flash", Settings.refreshFlash, { v -> s { Settings.refreshFlash = v } },
                 note = "A quick black blink when you turn pages, like a real e-ink screen")
             Toggle("Snap shapes", Settings.shapeSnap, { v -> s { Settings.shapeSnap = v } },

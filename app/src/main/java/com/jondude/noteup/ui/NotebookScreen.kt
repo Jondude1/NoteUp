@@ -15,6 +15,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,6 +53,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.unit.IntOffset
+import com.jondude.noteup.ink.PenButton
 import androidx.core.content.ContextCompat
 import com.jondude.noteup.ai.AiClient
 import com.jondude.noteup.ai.Twists
@@ -203,6 +209,13 @@ fun NotebookScreen(nbId: String, startPage: Int, onBack: () -> Unit, onOpenRecor
     LaunchedEffect(Settings.stylusOnly) { ink.stylusOnly = Settings.stylusOnly }
     LaunchedEffect(Settings.checkboxInk) { ink.checkboxInk = Settings.checkboxInk }
     LaunchedEffect(Settings.scribbleErase) { ink.scribbleErase = Settings.scribbleErase }
+    LaunchedEffect(Settings.pressure) { ink.pressureOn = Settings.pressure }
+    LaunchedEffect(Settings.predictInk) { ink.predictOn = Settings.predictInk }
+    LaunchedEffect(Settings.penButton) { ink.penButton = if (Settings.penButton == "select") PenButton.SELECT else PenButton.ERASE }
+    var hint by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(hint) { if (hint != null) { delay(1200); hint = null } }
+    var penMenu by remember { mutableStateOf(false) }
+    var moreMenu by remember { mutableStateOf(false) }
     DisposableEffect(Unit) {
         ink.recordingClock = { Recorder.clock() }
         onDispose { ed.leave(); ink.recordingClock = null; com.jondude.noteup.audio.Speaker.stop() }
@@ -481,58 +494,91 @@ fun NotebookScreen(nbId: String, startPage: Int, onBack: () -> Unit, onOpenRecor
             else scheduleLink()
         }
         ink.onSwipe = { dir -> turn(dir) }
+        ink.penSeen = Settings.penSeen
+        ink.onPenSeen = { if (!Settings.penSeen) { Settings.penSeen = true; Settings.save() } }
+        ink.onTwoFingerTap = { hint = if (ink.undo()) "Undo" else "Nothing to undo" }
+        ink.onThreeFingerTap = { hint = if (ink.redo()) "Redo" else "Nothing to redo" }
         ink.onAnnotationTap = { tappedNote = it }
         ink.onSeek = { recId, ms -> Store.recording(recId)?.let { Player.play(it, max(0L, ms - 1500L)) } }
     }
 
     Column(Modifier.fillMaxSize().background(Ink.White)) {
         // ---------- toolbar ----------
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ToolItem("‹ Shelf") { ed.flush(); onBack() }
-            Box(Modifier.inkClick { renaming = true }.padding(horizontal = 10.dp)) {
-                T(nb.title, size = 18.sp, bold = true, maxLines = 1)
-            }
-            Spacer(Modifier.width(12.dp))
-            ToolItem(
-                when (penWidth) { 2.2f -> "Pen ·"; 3.5f -> "Pen ••"; else -> "Pen ●" },
-                on = tool == Tool.PEN,
-            ) {
-                if (tool == Tool.PEN) penWidth = when (penWidth) { 2.2f -> 3.5f; 3.5f -> 6f; else -> 2.2f }
-                tool = Tool.PEN
-            }
-            ToolItem(listOf("Ink ■", "Ink ▩", "Ink □")[inkColor]) {
-                inkColor = (inkColor + 1) % 3
-                tool = Tool.PEN
-            }
-            ToolItem("Marker", on = tool == Tool.MARKER) { tool = Tool.MARKER }
-            ToolItem("Eraser", on = tool == Tool.ERASER) { tool = Tool.ERASER }
-            ToolItem("Lasso", on = tool == Tool.LASSO) { tool = Tool.LASSO }
-            ToolItem("−") { ink.zoomStep(-1) }
-            ToolItem(if (zoomPct <= 101) "100%" else "$zoomPct% · fit", on = zoomPct > 101) { ink.resetZoom() }
-            ToolItem("+") { ink.zoomStep(1) }
-            ToolItem("Undo") { ink.undo() }
-            ToolItem("Redo") { ink.redo() }
-            ToolItem("Paper") { dialog = "template" }
-            ToolItem("Sticky") { dialog = "sticky" }
-            ToolItem("Sync ▶", on = tool == Tool.PLAY) { tool = if (tool == Tool.PLAY) Tool.PEN else Tool.PLAY }
+        // Built for 11" to 14.6" Galaxy tabs: tools sit in the middle within easy reach of the pen hand, and less-used
+        // actions move into the ⋯ menu when the window is narrower (portrait, split screen, pop-up view).
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val wide = maxWidth >= 1180.dp
+            val medium = maxWidth >= 900.dp
             val rec = Recorder.active
-            ToolItem(if (rec != null) "■ ${fmtTime(Recorder.elapsedMs)}" else "● Rec", on = rec != null) {
-                android.widget.Toast.makeText(ctx, if (rec != null) "Stopping…" else "Starting recording…", android.widget.Toast.LENGTH_SHORT).show()
-                if (rec != null) Recorder.stop()
-                else if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording()
-                else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+            Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                ToolItem("‹ Shelf") { ed.flush(); onBack() }
+                Spacer(Modifier.weight(1f))
+                Row(Modifier.border(Ink.Rule, Ink.Black), verticalAlignment = Alignment.CenterVertically) {
+                    Box {
+                        ToolItem(
+                            "Pen " + listOf("·", "••", "●")[PEN_WIDTHS.indexOf(penWidth).coerceAtLeast(0)] + " ▾",
+                            on = tool == Tool.PEN,
+                        ) { if (tool == Tool.PEN) penMenu = !penMenu else tool = Tool.PEN }
+                        if (penMenu) {
+                            ToolPopup(onDismiss = { penMenu = false }) {
+                                PenSettings(
+                                    width = penWidth, onWidth = { penWidth = it; tool = Tool.PEN },
+                                    shade = inkColor, onShade = { inkColor = it; tool = Tool.PEN },
+                                )
+                            }
+                        }
+                    }
+                    ToolItem("Marker", on = tool == Tool.MARKER) { tool = Tool.MARKER }
+                    ToolItem("Eraser", on = tool == Tool.ERASER) { tool = Tool.ERASER }
+                    ToolItem("Lasso", on = tool == Tool.LASSO) { tool = Tool.LASSO }
+                }
+                Spacer(Modifier.width(6.dp))
+                ToolItem("Undo") { if (!ink.undo()) hint = "Nothing to undo" }
+                ToolItem("Redo") { if (!ink.redo()) hint = "Nothing to redo" }
+                Spacer(Modifier.weight(1f))
+                if (wide) {
+                    ToolItem("−") { ink.zoomStep(-1) }
+                    ToolItem(if (zoomPct <= 101) "100%" else "$zoomPct%", on = zoomPct > 101) { ink.resetZoom() }
+                    ToolItem("+") { ink.zoomStep(1) }
+                }
+                ToolItem(if (rec != null) "■ ${fmtTime(Recorder.elapsedMs)}" else "● Rec", on = rec != null) {
+                    android.widget.Toast.makeText(ctx, if (rec != null) "Stopping…" else "Starting recording…", android.widget.Toast.LENGTH_SHORT).show()
+                    if (rec != null) Recorder.stop()
+                    else if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording()
+                    else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                }
+                if (rec != null) ToolItem("★ ${Recorder.marks.size}") { Recorder.mark() }
+                if (medium) ToolItem("Meeting", on = dock >= 0) { dock = if (dock >= 0) -1 else 0 }
+                ToolItem("✦ Claude", on = panel.kind == PanelKind.CLAUDE) {
+                    panel = if (panel.kind == PanelKind.CLAUDE) Panel() else Panel(PanelKind.CLAUDE, "Claude")
+                }
+                Box {
+                    ToolItem("⋯", on = moreMenu || tool == Tool.PLAY) { moreMenu = !moreMenu }
+                    if (moreMenu) {
+                        ToolPopup(onDismiss = { moreMenu = false }, alignEnd = true) {
+                            fun go(f: () -> Unit) { moreMenu = false; f() }
+                            if (!wide) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    MenuItem("Zoom −", Modifier.weight(1f)) { ink.zoomStep(-1) }
+                                    MenuItem(if (zoomPct <= 101) "100%" else "$zoomPct% · fit", Modifier.weight(1f)) { ink.resetZoom() }
+                                    MenuItem("Zoom +", Modifier.weight(1f)) { ink.zoomStep(1) }
+                                }
+                                HRule(thickness = 1.dp)
+                            }
+                            if (!medium) MenuItem("Meeting notes", on = dock >= 0) { go { dock = if (dock >= 0) -1 else 0 } }
+                            MenuItem("Replay ink with audio (Sync ▶)", on = tool == Tool.PLAY) {
+                                go { tool = if (tool == Tool.PLAY) Tool.PEN else Tool.PLAY }
+                            }
+                            MenuItem("Pages") { go { dialog = "pages" } }
+                            MenuItem("Paper") { go { dialog = "template" } }
+                            MenuItem("Sticky note or text box") { go { dialog = "sticky" } }
+                            MenuItem("Rename notebook") { go { renaming = true } }
+                            MenuItem("Studio") { go { ed.flush(); onOpenStudio(nb.id) } }
+                            MenuItem("Share or export") { go { dialog = "export" } }
+                        }
+                    }
+                }
             }
-            if (Recorder.active != null) ToolItem("★ ${Recorder.marks.size}") { Recorder.mark() }
-            ToolItem("Meeting", on = dock >= 0) { dock = if (dock >= 0) -1 else 0 }
-            ToolItem("Studio") { ed.flush(); onOpenStudio(nb.id) }
-            ToolItem("✦ Claude", on = panel.kind == PanelKind.CLAUDE) {
-                panel = if (panel.kind == PanelKind.CLAUDE) Panel() else Panel(PanelKind.CLAUDE, "Claude")
-            }
-            ToolItem("Pages") { dialog = "pages" }
-            ToolItem("Share") { dialog = "export" }
         }
         HRule()
 
@@ -557,7 +603,10 @@ fun NotebookScreen(nbId: String, startPage: Int, onBack: () -> Unit, onOpenRecor
         }
 
         Column(Modifier.weight(1f).fillMaxWidth()) {
-        Row(Modifier.weight(1f).fillMaxWidth()) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        // Side by side on a wide screen; on a narrow window the panel slides over the lower part of the page instead.
+        val sidePanel = maxWidth >= 760.dp
+        Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 AndroidView(factory = { ink }, modifier = Modifier.fillMaxSize())
                 StickyLayer(
@@ -567,9 +616,20 @@ fun NotebookScreen(nbId: String, startPage: Int, onBack: () -> Unit, onOpenRecor
                     onDelete = { id -> ed.update { p -> p.copy(stickies = p.stickies.filterNot { it.id == id }) } },
                 )
             }
+                hint?.let {
+                    Box(Modifier.align(Alignment.TopCenter).padding(top = 12.dp).background(Ink.Black).padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        T(it, color = Ink.White, sans = true, bold = true, size = 15.sp)
+                    }
+                }
+            }
+            if (panel.kind != PanelKind.NONE && sidePanel) { VRule(Modifier.fillMaxHeight()); Spacer(Modifier.width(360.dp)) }
+        }
             if (panel.kind != PanelKind.NONE) {
-                VRule(Modifier.fillMaxHeight())
-                Column(Modifier.width(340.dp).fillMaxHeight().background(Ink.White)) {
+                Column(
+                    (if (sidePanel) Modifier.align(Alignment.TopEnd).width(360.dp).fillMaxHeight()
+                    else Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.55f).border(Ink.Rule, Ink.Black))
+                        .background(Ink.White)
+                ) {
                     when (panel.kind) {
                         PanelKind.TRANSCRIPT -> TranscriptPanel(pageRecordings(), onOpenRecording) { panel = Panel() }
                         PanelKind.CLAUDE -> ClaudePanel(
@@ -603,7 +663,9 @@ fun NotebookScreen(nbId: String, startPage: Int, onBack: () -> Unit, onOpenRecor
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             ToolItem("‹ Prev", enabled = safeIndex > 0) { turn(-1) }
             Spacer(Modifier.weight(1f))
-            ToolItem("${"↳ ".repeat(nb.depth(pageId).coerceAtMost(3))}${safeIndex + 1} / ${nb.pageIds.size}") { dialog = "pages" }
+            Box(Modifier.widthIn(max = 420.dp)) {
+                ToolItem("${nb.title} · ${"↳ ".repeat(nb.depth(pageId).coerceAtMost(3))}${safeIndex + 1} / ${nb.pageIds.size}") { dialog = "pages" }
+            }
             Spacer(Modifier.weight(1f))
             ToolItem("+ Subpage") {
                 ed.flush()
@@ -914,5 +976,60 @@ private fun PagesDialog(
             InkButton("Delete this page", small = true, enabled = nb.pageIds.size > 1, onClick = onDelete)
             InkButton("Close", small = true, onClick = onDismiss)
         }
+    }
+}
+
+
+private val PEN_WIDTHS = listOf(2.2f, 3.5f, 6f)
+
+/** A small panel that drops down under a toolbar button. Tapping outside closes it. */
+@Composable
+private fun ToolPopup(onDismiss: () -> Unit, alignEnd: Boolean = false, content: @Composable () -> Unit) {
+    Popup(
+        alignment = if (alignEnd) Alignment.TopEnd else Alignment.TopStart,
+        offset = IntOffset(0, with(androidx.compose.ui.platform.LocalDensity.current) { 50.dp.roundToPx() }),
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true),
+    ) {
+        Column(Modifier.widthIn(min = 260.dp, max = 360.dp).background(Ink.White).border(2.dp, Ink.Black).padding(6.dp)) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun MenuItem(label: String, modifier: Modifier = Modifier.fillMaxWidth(), on: Boolean = false, onClick: () -> Unit) {
+    Box(modifier.background(if (on) Ink.Black else Ink.White).inkClick(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp)) {
+        T(label, sans = true, size = 15.sp, bold = on, color = if (on) Ink.White else Ink.Black, maxLines = 1)
+    }
+}
+
+/** Pen popover: thickness, shade and pressure, shown as what they draw rather than as words. */
+@Composable
+private fun PenSettings(width: Float, onWidth: (Float) -> Unit, shade: Int, onShade: (Int) -> Unit) {
+    Column(Modifier.padding(10.dp)) {
+        SectionLabel("Thickness", Modifier.padding(0.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PEN_WIDTHS.forEach { w ->
+                Box(
+                    Modifier.size(64.dp, 48.dp).border(if (w == width) 3.dp else Ink.Rule, Ink.Black).inkClick { onWidth(w) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(Modifier.width(36.dp).height((w * 0.9f).dp).background(Ink.Black))
+                }
+            }
+        }
+        SectionLabel("Shade", Modifier.padding(top = 14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(Ink.Black, androidx.compose.ui.graphics.Color(0xFF555555), androidx.compose.ui.graphics.Color(0xFFA0A0A0)).forEachIndexed { i, c ->
+                Box(
+                    Modifier.size(64.dp, 48.dp).border(if (i == shade) 3.dp else Ink.Rule, Ink.Black).inkClick { onShade(i) }.padding(10.dp)
+                        .background(c)
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Toggle("Pressure", Settings.pressure, { v -> Settings.pressure = v; Settings.save() },
+            note = "Press harder for a thicker line")
     }
 }

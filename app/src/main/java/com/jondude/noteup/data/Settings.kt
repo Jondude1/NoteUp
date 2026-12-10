@@ -27,6 +27,14 @@ object Settings {
     var language by mutableStateOf("en-US")
 
     var stylusOnly by mutableStateOf(true)
+    /** Line width follows how hard the S Pen presses. */
+    var pressure by mutableStateOf(true)
+    /** Holding the S Pen side button: "erase" or "select". */
+    var penButton by mutableStateOf("erase")
+    /** Draw a short predicted tail ahead of the pen tip so ink keeps up with fast writing. */
+    var predictInk by mutableStateOf(true)
+    /** The app has seen an S Pen at least once (switches the Writing settings to pen wording). */
+    var penSeen by mutableStateOf(false)
     var refreshFlash by mutableStateOf(true)
     var defaultTemplate by mutableStateOf(Template.LINED)
     var shapeSnap by mutableStateOf(true)
@@ -73,6 +81,10 @@ object Settings {
         whisperModel = prefs.getString("whisperModel", whisperModel) ?: whisperModel
         language = prefs.getString("language", language) ?: language
         stylusOnly = prefs.getBoolean("stylusOnly", true)
+        pressure = prefs.getBoolean("pressure", true)
+        penButton = prefs.getString("penButton", "erase") ?: "erase"
+        predictInk = prefs.getBoolean("predictInk", true)
+        penSeen = prefs.getBoolean("penSeen", false)
         refreshFlash = prefs.getBoolean("refreshFlash", true)
         defaultTemplate = enumOr(prefs.getString("template", null), Template.LINED)
         shapeSnap = prefs.getBoolean("shapeSnap", true)
@@ -103,6 +115,10 @@ object Settings {
             .putString("whisperModel", whisperModel.trim())
             .putString("language", language.trim())
             .putBoolean("stylusOnly", stylusOnly)
+            .putBoolean("pressure", pressure)
+            .putString("penButton", penButton)
+            .putBoolean("predictInk", predictInk)
+            .putBoolean("penSeen", penSeen)
             .putBoolean("refreshFlash", refreshFlash)
             .putString("template", defaultTemplate.name)
             .putBoolean("shapeSnap", shapeSnap)

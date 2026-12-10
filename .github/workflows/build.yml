@@ -2,11 +2,15 @@ name: Build APK
 
 on:
   push:
-    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   build:
@@ -21,24 +25,45 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Build
+      - name: Unit tests (S Pen input, ink maths)
         run: |
           chmod +x gradlew
+          ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Lint
+        run: ./gradlew lintDebug --stacktrace
+
+      - name: Build
+        run: |
           ./gradlew assembleRelease --stacktrace
           cp app/build/outputs/apk/release/app-release.apk NoteUp.apk
+
+      - name: Upload test and lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            app/build/reports/tests/
+            app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
         with:
           name: NoteUp-apk
           path: NoteUp.apk
 
-      # Always-current download link: Releases → "latest" → NoteUp.apk
-      - name: Publish to the "latest" release
+      # Only main ships. The app checks the newest release and offers to install it.
+      # The release name ends with the build number, which the in-app updater compares to its own.
+      - name: Publish release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # the old always-replaced "latest" release is no longer used
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest NoteUp.apk \
-            --title "NoteUp build ${{ github.run_number }}" \
-            --notes "Built from ${{ github.sha }}. Open this page on your tablet and tap NoteUp.apk to install." \
+          gh release create "v1.0.${{ github.run_number }}" NoteUp.apk \
+            --title "NoteUp 1.0.${{ github.run_number }}" \
+            --notes "Built from ${{ github.sha }}. NoteUp updates itself; to install by hand, open this page on your tablet and tap NoteUp.apk." \
+            --target "${{ github.sha }}" \
             --latest
