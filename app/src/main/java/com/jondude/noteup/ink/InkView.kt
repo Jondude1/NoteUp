@@ -598,6 +598,8 @@ class InkView(context: Context) : View(context) {
     private var liveIsPen = true
     private var liveAudio: Pair<String, Long>? = null
     private var erasedThisGesture = false
+    private var lastEraseX = Float.NaN
+    private var lastEraseY = Float.NaN
     private var selection: RectF? = null
     private var selectionIds: Set<String> = emptySet()
 
@@ -744,6 +746,7 @@ class InkView(context: Context) : View(context) {
             (button && penButton == PenButton.ERASE)
         liveLasso = !liveErasing && (tool == Tool.LASSO || (button && penButton == PenButton.SELECT))
         erasedThisGesture = false
+        lastEraseX = Float.NaN; lastEraseY = Float.NaN
         liveAudio = recordingClock?.invoke()
         liveSnapped = false
         movingSelection = false
@@ -820,7 +823,14 @@ class InkView(context: Context) : View(context) {
         val px = toPageX(x)
         val py = toPageY(y)
         if (liveErasing) {
-            eraseAt(px, py)
+            // a quick swipe moves far between samples: erase along the whole path, not just at each sample
+            if (lastEraseX.isNaN()) eraseAt(px, py)
+            else {
+                val d = hypot(px - lastEraseX, py - lastEraseY)
+                val n = (d / (ERASE_RADIUS * 0.5f)).toInt().coerceIn(1, 200)
+                for (k in 1..n) eraseAt(lastEraseX + (px - lastEraseX) * k / n, lastEraseY + (py - lastEraseY) * k / n)
+            }
+            lastEraseX = px; lastEraseY = py
             hovering = true; hoverX = x; hoverY = y; hoverButton = tool != Tool.ERASER
             invalidate()
             return
