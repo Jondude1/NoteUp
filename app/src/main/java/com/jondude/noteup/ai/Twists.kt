@@ -180,7 +180,8 @@ Never invent content you cannot infer from the line itself.
 CONTEXT (names and terms that are likely to come up):
 $context
 
-Reply with JSON only: {"lines":[{"i":0,"text":"corrected line"}, ...]} with one entry for every input line.
+Reply with JSON only, listing ONLY the lines you changed: {"lines":[{"i":3,"text":"corrected line"}, ...]}.
+If no line needs fixing, reply {"lines":[]}.
 
 LINES:
 $numbered

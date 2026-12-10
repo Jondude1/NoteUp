@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -179,8 +180,9 @@ fun RecordingScreen(id: String, onBack: () -> Unit, onOpenNotebook: (nbId: Strin
         error?.let { T(it, italic = true, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) }
         if (isLive) Recorder.status?.let { T(it, italic = true, size = 14.sp, color = Ink.Gray, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) }
 
-        Row(Modifier.fillMaxSize()) {
-            LazyColumn(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 24.dp), state = listState) {
+        // Landscape: transcript and minutes side by side. Portrait or split screen: one at a time, picked with tabs.
+        val transcriptPane: @Composable (Modifier) -> Unit = { m ->
+            LazyColumn(m.padding(horizontal = 24.dp), state = listState) {
                 item { SectionLabel(if (isLive) "Live transcript" else "Transcript — tap a line to play from there") }
                 if (segments.isEmpty() && !isLive) item { T("No transcript yet.", italic = true, color = Ink.Gray) }
                 items(segments.indices.toList()) { idx ->
@@ -205,16 +207,37 @@ fun RecordingScreen(id: String, onBack: () -> Unit, onOpenNotebook: (nbId: Strin
                 }
                 item { Spacer(Modifier.height(40.dp)) }
             }
-            rec.summary?.let { summary ->
-                VRule(Modifier.fillMaxHeight())
-                Column(Modifier.width(380.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(20.dp)) {
-                    T("Minutes", size = 20.sp, bold = true)
-                    Spacer(Modifier.height(10.dp))
-                    T(summary, size = 15.sp)
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        InkButton("Copy", small = true) { copyText(ctx, summary) }
+        }
+        val minutesPane: @Composable (Modifier, String) -> Unit = { m, summary ->
+            Column(m.verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 20.dp)) {
+                T("Minutes", size = 20.sp, bold = true)
+                Spacer(Modifier.height(10.dp))
+                T(summary, size = 16.sp)
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    InkButton("Copy", small = true) { copyText(ctx, summary) }
+                }
+            }
+        }
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val summary = rec.summary
+            if (summary == null || maxWidth >= 900.dp) {
+                Row(Modifier.fillMaxSize()) {
+                    transcriptPane(Modifier.weight(1f).fillMaxHeight())
+                    if (summary != null) {
+                        VRule(Modifier.fillMaxHeight())
+                        minutesPane(Modifier.weight(0.8f).fillMaxHeight(), summary)
                     }
+                }
+            } else {
+                var tab by remember { mutableStateOf(0) }
+                Column(Modifier.fillMaxSize()) {
+                    Row(Modifier.padding(horizontal = 20.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        InkButton("Minutes", small = true, on = tab == 0) { tab = 0 }
+                        InkButton("Transcript", small = true, on = tab == 1) { tab = 1 }
+                    }
+                    HRule(thickness = 1.dp)
+                    if (tab == 0) minutesPane(Modifier.fillMaxSize(), summary) else transcriptPane(Modifier.fillMaxSize())
                 }
             }
         }

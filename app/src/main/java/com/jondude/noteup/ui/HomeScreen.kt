@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -628,7 +629,8 @@ private fun SettingsTab() {
 
     Column(Modifier.fillMaxSize()) {
         Header("Settings")
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp)) {
+        // a readable column on a wide landscape tablet instead of lines stretched across the whole screen
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp).widthIn(max = 760.dp)) {
             UpdateSettings()
             SectionLabel("AI")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
